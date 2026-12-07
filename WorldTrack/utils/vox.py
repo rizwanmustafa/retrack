@@ -345,7 +345,7 @@ class VoxelUtil:
                           return_valid=False):
         """
         B = batch size, S = number of cameras, C = latent dim, D = depth, H = img height, W = img width
-        rgb_tileB: B*S,C,D,H/8,W/8
+        rgb_tileB: B*S,C,D,H/4,W/4
         pixB_T_ref: B*S,4,4
         camB_T_ref: B*S,4,4
 
