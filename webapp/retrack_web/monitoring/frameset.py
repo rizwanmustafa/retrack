@@ -1,5 +1,5 @@
 """
-FrameSet contract shared by LIVE and RECORDED input (FR-14 to FR-17, UC-12, SSD 10.6).
+FrameSet contract for RECORDED input (FR-14 to FR-17, UC-12, SSD 10.6).
 
 A frame set is accepted only with exactly one decodable 1920x1080 image per configured camera, in the configured
 camera order, with one declared frame index and source time; anything else raises InputFault and never reaches

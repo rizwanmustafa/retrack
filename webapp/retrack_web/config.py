@@ -35,10 +35,7 @@ class Config:
     RECORDED_SOURCES_FILE = os.environ.get('RETRACK_RECORDED_SOURCES_FILE',
                                            os.path.join(WEBAPP_DIR, 'instance', 'recorded_sources.json'))
 
-    # LIVE input: accepted frame sets waiting for inference
-    LIVE_QUEUE_SIZE = int(os.environ.get('RETRACK_LIVE_QUEUE_SIZE', '8'))
-
-    # A LIVE frame set is seven 1920x1080 images; calibration bundles are small.
+    # Largest accepted upload (calibration bundles are small)
     MAX_CONTENT_LENGTH = int(os.environ.get('RETRACK_MAX_UPLOAD_MB', '80')) * 1024 * 1024
 
     WTF_CSRF_TIME_LIMIT = None

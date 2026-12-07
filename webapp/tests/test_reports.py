@@ -73,7 +73,7 @@ def test_partial_report_is_clearly_identified(ready_client, ai, engine, db):
 def test_manual_generation_rules(app, ready_client, admin_client, engine, db, finished):
     sid, _ = finished
     # running session is refused
-    live = start(ready_client, mode='LIVE')
+    live = start(ready_client, source='idle')
     r = ready_client.post('/reports/generate', data={'sessionId': live}, follow_redirects=True)
     assert b'still running' in r.data
     ready_client.post(f'/user/sessions/{live}/stop')

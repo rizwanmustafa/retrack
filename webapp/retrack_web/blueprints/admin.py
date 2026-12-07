@@ -158,7 +158,7 @@ def audit_detail(log_id):
         raise AppError('This audit record does not exist.', status=404, code='not_found')
     session = None
     if record['resource']['type'] == 'Session' and record['resource']['id']:
-        session = db.sessions.find_one({'_id': record['resource']['id']}, {'ingestTokenHash': 0})
+        session = db.sessions.find_one({'_id': record['resource']['id']})
     return render_template('admin/audit_detail.html', record=record, session=session)
 
 

@@ -13,7 +13,7 @@ system, built to the Retrack SRS (`../Retrack_SRS.docx.pdf`).
 |---|---|
 | Register (Pending until approved), sign in/out | Approve or reject registrations |
 | Upload or select a calibration bundle (validated) | Approve or reject profile-update requests |
-| Start LIVE or RECORDED monitoring, watch camera views with track IDs and the bird's eye view, Stop | Select the active model checkpoint (compatibility-checked) |
+| Start monitoring of a recorded source, watch camera views with track IDs and the bird's eye view, Stop | Select the active model checkpoint (compatibility-checked) |
 | Session history and summaries | Audit log and system errors |
 | Generate, search and download PDF/CSV reports | Search, generate and download all reports |
 | Request profile changes and edit approved fields | |
@@ -27,12 +27,12 @@ The model is reached only through the `AIModel` interface (`retrack_web/ai/`). T
 retrack_web/
   __init__.py          application factory
   ai/                  AIModel interface + TrackTacular backend (the only code that imports WorldTrack)
-  monitoring/          FrameSet contract, LIVE/RECORDED feeds, session engine (worker thread)
+  monitoring/          FrameSet contract, RECORDED feed, session engine (worker thread)
   reports/             summary figures, PDF/CSV rendering, generation/search/download
   services/            accounts, profile requests, calibrations, checkpoints
   blueprints/          routes: auth, enduser, admin, reports, api
   templates/, static/  Bootstrap 5.3 pages (Dashboard, Sign-in, Checkout and color-mode examples)
-scripts/               calibration bundle builder, camera-rig client, session measurement
+scripts/               calibration bundle builder, session measurement
 docs/                  formats, operations, traceability
 tests/                 web-system tests (mongomock + fake model)
 ```
@@ -70,11 +70,16 @@ Then:
 
 1. Put trained checkpoints (`last.ckpt` from the Retrack pipeline) in `RETRACK_CHECKPOINT_DIR`. As Admin open
    **Model checkpoints** and select one.
-2. For RECORDED input create `instance/recorded_sources.json` (see `docs/RECORDED_SOURCES.md`).
+2. Create `instance/recorded_sources.json` with the recordings to replay (see `docs/RECORDED_SOURCES.md`).
 3. Register an End User, approve it as Admin, sign in, upload a calibration bundle
    (`scripts/make_calibration_bundle.py`, see `docs/CALIBRATION_BUNDLE.md`) and start a session.
-4. For LIVE input, point the camera rig (or `scripts/push_framesets.py`) at the ingest URL shown on the live view
-   (`docs/LIVE_INGEST.md`).
+
+LIVE input (frame sets pushed by a camera rig) is switched off for now: every session replays a recorded source.
+
+### On Colab
+
+`colab/webapp.py` does all of the above in one cell (in-memory database, WILDTRACK recordings, checkpoints from
+Drive, public link). See `../colab/README.md`.
 
 For a quick look without MongoDB, `RETRACK_MONGO_URI=mongomock://localhost` uses an in-memory database (nothing is
 saved, and the Admin must be created in the same process, so this is mainly for tests).

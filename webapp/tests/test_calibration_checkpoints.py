@@ -32,7 +32,7 @@ def test_missing_file_identifies_camera_and_file_and_prevents_start(app, user_cl
     assert db.calibrations.count_documents({}) == 0
     page = user_client.get('/user/setup').data
     assert b'id="startButton"' in page and b'disabled' in page.split(b'id="startButton"')[1][:200]
-    r = user_client.post('/user/sessions/start', data={'inputMode': 'LIVE'})
+    r = user_client.post('/user/sessions/start', data={'recordedSource': 'rec'})
     assert r.status_code == 422 and db.sessions.count_documents({}) == 0
 
 
@@ -109,7 +109,7 @@ def test_unavailable_checkpoint_is_refused(app, admin_client, db):
 
 
 def test_checkpoint_change_refused_while_a_session_is_active(app, ready_client, admin_client, engine, db):
-    sid = start(ready_client, mode='LIVE')
+    sid = start(ready_client, source='idle')
     bad = db.checkpoints.find_one({'fileName': 'incompatible_mvdet.ckpt'})
     good = db.checkpoints.find_one({'fileName': 'retrack_segnet.ckpt'})
     db.checkpoints.update_one({'_id': good['_id']}, {'$set': {'isActive': False}})

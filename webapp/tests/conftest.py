@@ -133,6 +133,12 @@ def app(tmp_path, recorded_dir):
          'startTime': '2026-01-01T00:00:00Z'},
         {'id': 'empty', 'name': 'Empty recording', 'path': str(tmp_path), 'frameRate': 10,
          'startTime': '2026-01-01T00:00:00Z'},
+        # Slow replays keep a session Running for the tests that need one: 'slow' processes frame 0 and then waits,
+        # 'idle' skips frame 15 (wrong size) and then waits without having processed anything.
+        {'id': 'slow', 'name': 'Slow recording', 'path': str(recorded_dir), 'frameRate': 10,
+         'startTime': '2026-01-01T00:00:00Z', 'frameRange': [0, 5], 'replayRate': 0.01},
+        {'id': 'idle', 'name': 'Idle recording', 'path': str(recorded_dir), 'frameRate': 10,
+         'startTime': '2026-01-01T00:00:00Z', 'frameRange': [15, 20], 'replayRate': 0.01},
     ]}))
     app = create_app({
         'TESTING': True,
@@ -221,15 +227,7 @@ def ready_client(app, user_client, admin_client):
     return user_client
 
 
-def start(client, mode='RECORDED', source='rec'):
-    r = client.post('/user/sessions/start', data={'inputMode': mode, 'recordedSource': source})
+def start(client, source='rec'):
+    r = client.post('/user/sessions/start', data={'recordedSource': source})
     assert r.status_code == 302, r.data
     return re.search(r'/sessions/(S-\d+)/live', r.headers['Location']).group(1)
-
-
-def frameset_files(frame_index, source_time, images=None, order=None):
-    order = order or list(scene.CAMERA_ORDER)
-    data = {'frameIndex': str(frame_index), 'sourceTime': source_time}
-    files = [(cam, (io.BytesIO(images.get(cam, png_bytes()) if images else png_bytes()), f'{cam}.png'))
-             for cam in order]
-    return data, files

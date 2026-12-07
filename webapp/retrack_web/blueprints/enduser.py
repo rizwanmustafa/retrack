@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from ..db import get_db
 from ..errors import AppError
 from ..monitoring.engine import ACTIVE_STATUSES
-from ..monitoring.feeds import LIVE, RECORDED, load_recorded_sources
+from ..monitoring.feeds import load_recorded_sources
 from ..reports.service import eligibility_problem
 from ..security import END_USER, login_required
 from ..services import calibrations, profiles
@@ -45,10 +45,10 @@ def _render_setup(problems=None, status=200, upload_error=None):
     sources = load_recorded_sources(current_app.config['RECORDED_SOURCES_FILE'])
     checkpoint = active_checkpoint()
     busy = _engine().is_busy()
+    can_start = bool(sources) and calibration is not None and checkpoint is not None and not busy
     return render_template('enduser/setup.html', calibration=calibration, stored=calibrations.stored_calibrations(),
                            sources=sources, checkpoint=checkpoint, busy=busy, problems=problems or [],
-                           upload_error=upload_error,
-                           can_start=calibration is not None and checkpoint is not None and not busy), status
+                           upload_error=upload_error, can_start=can_start), status
 
 
 @bp.route('/setup')
@@ -83,9 +83,8 @@ def select_calibration():
 @bp.route('/sessions/start', methods=['POST'])
 @login_required(END_USER)
 def start_session():
-    mode = request.form.get('inputMode')
     try:
-        session = _engine().start(g.principal, mode, request.form.get('recordedSource') if mode == RECORDED else None)
+        session = _engine().start(g.principal, request.form.get('recordedSource'))
     except AppError as e:
         flash(e.message, 'danger')
         return _render_setup(problems=e.problems, status=e.status)
@@ -112,9 +111,7 @@ def session_detail(session_id):
 @bp.route('/sessions/<session_id>/live')
 @login_required(END_USER)
 def live(session_id):
-    session = _own_session(session_id)
-    token = _engine().ingest_token(session_id, g.principal)
-    return render_template('enduser/live.html', session=session, ingest_token=token, LIVE=LIVE)
+    return render_template('enduser/live.html', session=_own_session(session_id))
 
 
 @bp.route('/sessions/<session_id>/stop', methods=['POST'])

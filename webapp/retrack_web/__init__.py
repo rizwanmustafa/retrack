@@ -19,7 +19,7 @@ def create_app(overrides=None):
     init_db(app)
 
     from flask_wtf.csrf import CSRFProtect
-    csrf = CSRFProtect(app)
+    CSRFProtect(app)
 
     from .ai import create_ai_model
     app.extensions['retrack_ai'] = app.config.get('AI_MODEL') or create_ai_model(app.config)
@@ -63,7 +63,6 @@ def create_app(overrides=None):
     app.register_blueprint(admin.bp)
     app.register_blueprint(reports.bp)
     app.register_blueprint(api.bp)
-    csrf.exempt(api.ingest_frame_set)  # the camera rig authenticates with the session's ingest token
 
     register_error_handlers(app)
 

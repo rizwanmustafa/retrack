@@ -59,3 +59,27 @@ Reading the BEV: white dots = ground truth, green = found, **orange circle = mis
 many working cameras see that person; the baseline needs about 3), **red x = false detection**, cyan numbers = track
 IDs, triangles = cameras with their field of view outlined. The text under the figure lists every miss (with the
 cameras that see the person and the best score near them) and every false detection of the frame.
+
+## Cell 3: web app (any GPU, also a T4)
+
+Runs the Retrack web application (`webapp/`, main branch) on the WILDTRACK recordings with a checkpoint trained above.
+
+Paste the whole of [`launch_webapp.py`](launch_webapp.py) into one cell and run it: it mounts Drive, clones the
+repository and launches the app; its settings are at the top. Or, as two lines:
+
+```python
+!rm -rf /content/retrack && git clone -q https://github.com/rizwanmustafa/retrack.git /content/retrack
+%run -i /content/retrack/colab/webapp.py
+```
+
+- Restores WILDTRACK from Drive (or Kaggle), installs the packages, and starts the app with the **in-memory
+  database** (mongomock). Everything (accounts, sessions, reports) is lost when the cell stops.
+- Recorded sources: *WILDTRACK test split* (frames 1800–1995, not used for training) and *WILDTRACK full recording*.
+  They are replayed in real time (`REPLAY_RATE = 2` frame sets per second; `0` = as fast as inference allows).
+- Every WILDTRACK `*.ckpt` in `MyDrive/retrack_results*`, `MyDrive/checkpoints` and `/content/checkpoints` is listed
+  under Admin → Model checkpoints; an R2 run (else B0) is activated. `CHECKPOINT = 'wildtrack_B0_s1'` picks another.
+- It creates an Admin and an approved End User with the WILDTRACK calibration selected, and prints their passwords,
+  a public `https://….trycloudflare.com` link and a Colab-only link. Sign in as the End User → Session setup → choose
+  a recording → Start monitoring.
+- The app runs while the cell runs; stop the cell to shut it down. `TUNNEL = 'none'` skips the public link.
+- LIVE input (camera rig) is switched off: sessions replay recordings only.

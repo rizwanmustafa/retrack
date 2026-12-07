@@ -1,15 +1,9 @@
-"""
-JSON endpoints: live tracking results (FR-22), session commands and the LIVE ingest contract (SSD 10.6).
-
-Ingest: POST /api/ingest/sessions/<sessionId>/framesets with `Authorization: Bearer <ingest token>` and a
-multipart body: fields `frameIndex` and `sourceTime` (ISO 8601 with offset) and one file per camera named by its
-camera ID, in the configured order. See docs/LIVE_INGEST.md.
-"""
+"""JSON endpoints: live tracking results (FR-22) and session commands. (The LIVE ingest endpoint for the camera
+rig is switched off for now; sessions replay recorded sources.)"""
 from flask import Blueprint, current_app, g, jsonify, request
 
 from ..db import get_db
 from ..errors import AppError
-from ..monitoring.frameset import CameraPart
 from ..security import END_USER, login_required
 from ..timeutil import iso
 
@@ -43,16 +37,3 @@ def status(session_id):
     return jsonify({'sessionId': session_id, 'status': session['status'], 'runtimeStatus': session['runtimeStatus'],
                     'framesProcessed': session['framesProcessed'], 'endTime': iso(session['endTime'])})
 
-
-@bp.route('/ingest/sessions/<session_id>/framesets', methods=['POST'])
-def ingest_frame_set(session_id):
-    auth = request.headers.get('Authorization', '')
-    token = auth[7:].strip() if auth.lower().startswith('bearer ') else None
-    form = request.form
-    parts = [CameraPart(name, f.read(), form.get(f'frameIndex.{name}'), form.get(f'sourceTime.{name}'))
-             for name, f in request.files.items(multi=True)]
-    outcome, value = _engine().ingest(session_id, token, form.get('frameIndex'), form.get('sourceTime'), parts)
-    if outcome == 'accepted':
-        return jsonify({'frameSetAccepted': {'frameIndex': value.frame_index}}), 202
-    return jsonify({'frameSetRejected': {'frameIndex': value.frame_index, 'kind': value.kind,
-                                         'reason': value.reason, 'cameras': value.cameras}}), 422

@@ -2,7 +2,7 @@
 {% from '_macros.html' import badge, page_header, problem_list, csrf with context %}
 {% block title %}Session setup{% endblock %}
 {% block content %}
-{% call page_header('Session setup', 'Select a validated calibration, choose the input mode and start monitoring.') %}{% endcall %}
+{% call page_header('Session setup', 'Select a validated calibration, choose a recording and start monitoring.') %}{% endcall %}
 
 {# Two-column layout from the Bootstrap 5.3 "Checkout" example: steps on the left, readiness summary on the right #}
 <div class="row g-5">
@@ -33,6 +33,13 @@
           <small class="text-body-secondary">{% if busy %}Busy with another session{% else %}Available{% endif %}</small>
         </div>
         {% if not busy %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle-fill text-danger"></i>{% endif %}
+      </li>
+      <li class="list-group-item d-flex justify-content-between lh-sm">
+        <div>
+          <h6 class="my-0">Recorded sources</h6>
+          <small class="text-body-secondary">{% if sources %}{{ sources|length }} available{% else %}None configured on this server{% endif %}</small>
+        </div>
+        {% if sources %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle-fill text-danger"></i>{% endif %}
       </li>
       <li class="list-group-item d-flex justify-content-between lh-sm bg-body-tertiary">
         <div>
@@ -112,39 +119,23 @@
       </div>
     </div>
 
-    <h2 class="h4 mb-3"><span class="badge text-bg-primary rounded-pill me-2">2</span>Input mode</h2>
+    <h2 class="h4 mb-3"><span class="badge text-bg-primary rounded-pill me-2">2</span>Recorded source</h2>
     <form method="post" action="{{ url_for('enduser.start_session') }}" id="startForm">
       {{ csrf() }}
-      <div class="row g-3 mb-3">
-        <div class="col-sm-6">
-          <input type="radio" class="btn-check" name="inputMode" id="modeLive" value="LIVE" autocomplete="off" checked>
-          <label class="btn btn-outline-primary w-100 text-start p-3" for="modeLive">
-            <i class="bi bi-broadcast fs-4 d-block mb-1"></i><strong>LIVE</strong>
-            <small class="d-block">The camera rig pushes synchronized frame sets to this session.</small>
-          </label>
-        </div>
-        <div class="col-sm-6">
-          <input type="radio" class="btn-check" name="inputMode" id="modeRecorded" value="RECORDED" autocomplete="off">
-          <label class="btn btn-outline-primary w-100 text-start p-3" for="modeRecorded">
-            <i class="bi bi-film fs-4 d-block mb-1"></i><strong>RECORDED</strong>
-            <small class="d-block">Replay a configured recording in source order until it ends.</small>
-          </label>
-        </div>
-      </div>
-      <div class="mb-4" id="recordedSourceGroup" hidden>
-        <label for="recordedSource" class="form-label">Recorded source</label>
+      <div class="mb-4">
         {% if sources %}
+          <label for="recordedSource" class="form-label">Recording to replay</label>
           <select class="form-select" id="recordedSource" name="recordedSource">
             {% for s in sources %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
           </select>
+          <div class="form-text">The recording is replayed in source order until it ends or you stop the session.</div>
         {% else %}
           <div class="alert alert-warning py-2 small mb-0">No recorded sources are configured on this server.</div>
         {% endif %}
       </div>
 
       <h2 class="h4 mb-3"><span class="badge text-bg-primary rounded-pill me-2">3</span>Start</h2>
-      <button class="btn btn-primary btn-lg" type="submit" id="startButton" {% if not can_start %}disabled{% endif %}
-              data-has-sources="{{ 'yes' if sources else 'no' }}">
+      <button class="btn btn-primary btn-lg" type="submit" id="startButton" {% if not can_start %}disabled{% endif %}>
         <i class="bi bi-play-fill me-1"></i>Start monitoring
       </button>
       {% if not can_start %}
@@ -153,20 +144,4 @@
     </form>
   </div>
 </div>
-{% endblock %}
-{% block scripts %}
-<script>
-(() => {
-  const group = document.getElementById('recordedSourceGroup')
-  const start = document.getElementById('startButton')
-  const ready = !start.disabled
-  const sync = () => {
-    const recorded = document.getElementById('modeRecorded').checked
-    group.hidden = !recorded
-    start.disabled = !ready || (recorded && start.dataset.hasSources !== 'yes')
-  }
-  document.querySelectorAll('input[name="inputMode"]').forEach(r => r.addEventListener('change', sync))
-  sync()
-})()
-</script>
 {% endblock %}

@@ -19,10 +19,10 @@ Paths are relative to `webapp/`. Tests are in `tests/`.
 | FR-11 Calibration validation | `calibration.py: validate_bundle`, `services/calibrations.py: revalidate` | `test_calibration_checkpoints.py`: missing_file…, malformed_matrix…, convention_and_unit… |
 | FR-12 Checkpoint administration | `services/checkpoints.py`, `ai/tracktacular.py: inspect_checkpoint`, `templates/admin/checkpoints.html` | `test_calibration_checkpoints.py`: incompatible…, unavailable…, change_refused_while_active…; `test_tracktacular_adapter.py` |
 | FR-13 Session initialization | `monitoring/engine.py: start, _run, _fail_initialization` | `test_monitoring.py`: initialization_failure…, each_session_resets_tracking |
-| FR-14 Input modes | `monitoring/feeds.py: RecordedFeed, LiveFeed` | `test_monitoring.py`: recorded_replay…, live_ingest… |
-| FR-15 Frame validation | `monitoring/frameset.py: build_frame_set` | `test_monitoring.py`: live_ingest…, mismatched_per_camera_metadata… |
-| FR-16 Ordered processing | `monitoring/frameset.py: check_order`, `feeds.py` | `test_monitoring.py`: recorded_replay… (order), live_ingest… (duplicate / out of order) |
-| FR-17 Input faults | `monitoring/engine.py: record_input_fault` | `test_monitoring.py`: live_ingest… (pause and resume), recorded_replay… |
+| FR-14 Input modes | `monitoring/feeds.py: RecordedFeed` (RECORDED only; LIVE input is switched off) | `test_monitoring.py`: recorded_replay… |
+| FR-15 Frame validation | `monitoring/frameset.py: build_frame_set` | `test_monitoring.py`: frame_set_validation…, recorded_replay… |
+| FR-16 Ordered processing | `monitoring/frameset.py: check_order`, `feeds.py` | `test_monitoring.py`: recorded_replay… (order), frame_sets_must_arrive_in_increasing_order |
+| FR-17 Input faults | `monitoring/engine.py: record_input_fault` | `test_monitoring.py`: recorded_replay… (missing camera and wrong size skipped, processing resumes) |
 | FR-18 Pedestrian inference | `ai/tracktacular.py: analyze` | needs the inference environment (manual acceptance) |
 | FR-19 Temporal tracking | `ai/tracktacular.py: reset_tracking, analyze`; `monitoring/engine.py: _commit` (Track records) | `test_monitoring.py`: zero_detection_frame… (trajectory, status) |
 | FR-20 Result persistence | `monitoring/engine.py: _commit` | `test_monitoring.py`: zero_detection_frame_is_committed_with_occupancy_zero |
@@ -72,7 +72,7 @@ Paths are relative to `webapp/`. Tests are in `tests/`.
 | UC-09 Validate Calibration | on upload and selection |
 | UC-10 Manage Model Checkpoint | `/admin/checkpoints` |
 | UC-11 Start / Stop Monitoring Session | `/user/setup` → Start; Stop on the live view |
-| UC-12 Supply Synchronized Frames | `POST /api/ingest/sessions/<id>/framesets` (LIVE); recorded replay |
+| UC-12 Supply Synchronized Frames | recorded replay (`monitoring/feeds.py: RecordedFeed`) |
 | UC-13 View Live Tracking Results | `/user/sessions/<id>/live`, `GET /api/sessions/<id>/live` |
 | UC-14 Generate Session Report | automatic at finalization; "Generate report" on the session page |
 | UC-15 Search Reports | `/reports` |

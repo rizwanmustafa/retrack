@@ -58,4 +58,4 @@ Record for each acceptance run:
 | Throughput and p95 result delay after warm-up (NFR-06) | `python scripts/measure_session.py --session S-…` |
 | Command acknowledgement p95 (NFR-05) | Time `POST /api/sessions/<id>/stop` and the Start form submission (e.g. browser DevTools or `curl -w %{time_total}`) |
 | Browser versions (NFR-09) | Chromium-based and Firefox versions used for the account, monitoring and reporting workflows |
-| Source rate and load | LIVE: `--rate` of the camera rig client; RECORDED: `replayRate` |
+| Source rate and load | `replayRate` of the recorded source |

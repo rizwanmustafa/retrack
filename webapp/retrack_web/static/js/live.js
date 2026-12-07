@@ -23,14 +23,6 @@
   const colour = id => `hsl(${(id * 137.508) % 360}, 75%, 48%)`
   const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
-  const tokenToggle = $('toggleToken')
-  if (tokenToggle) {
-    tokenToggle.addEventListener('click', () => {
-      const input = $('ingestToken')
-      input.type = input.type === 'password' ? 'text' : 'password'
-    })
-  }
-
   function setStatus (data) {
     const s = data.session
     $('statusBadge').innerHTML = `<span class="badge rounded-pill text-bg-${STATUS[s.status] || 'secondary'}">${esc(s.status)}</span>`

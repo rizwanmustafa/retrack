@@ -69,6 +69,6 @@ def test_auth_cookie_is_http_only_and_token_is_hashed(app, client, db):
 def test_hidden_controls_cannot_bypass_approval(app, client, admin_client, db):
     register(client, 'alice')
     # a Pending user cannot reach protected operations by calling them directly
-    assert client.post('/user/sessions/start', data={'inputMode': 'LIVE'}).status_code == 302
+    assert client.post('/user/sessions/start', data={'recordedSource': 'rec'}).status_code == 302
     assert client.post('/user/profile', data={'name': 'x'}).status_code == 302
     assert db.sessions.count_documents({}) == 0

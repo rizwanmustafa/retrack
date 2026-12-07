@@ -11,11 +11,8 @@ Viewing is optional: the worker never waits for a viewer, and camera thumbnails 
 watching. Raw images are never written to storage (NFR-08).
 """
 import base64
-import hashlib
-import hmac
 import io
 import os
-import secrets
 import threading
 import time
 from collections import deque
@@ -34,7 +31,7 @@ from ..services.calibrations import current_setup, ensure_rig
 from ..services.checkpoints import active_checkpoint
 from ..textutil import safe_message
 from ..timeutil import iso, utcnow
-from .feeds import LIVE, RECORDED, FeedClosed, LiveFeed, RecordedFeed, find_recorded_source
+from .feeds import RECORDED, RecordedFeed, find_recorded_source
 from .frameset import MISSING_CAMERA, EndOfSource, FrameSet, InputFault
 
 # Session status
@@ -58,10 +55,6 @@ THUMB_SIZE = (480, 270)
 VIEWER_IDLE_SECONDS = 15
 
 
-def _token_hash(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 class LiveState:
     """The latest published result of a session, kept in memory for the live view."""
 
@@ -79,15 +72,13 @@ class LiveState:
 
 
 class ActiveSession:
-    def __init__(self, session, calibration, checkpoint, feed, token=None):
+    def __init__(self, session, calibration, checkpoint, feed):
         self.session_id = session['_id']
         self.user_id = session['userId']
         self.mode = session['inputMode']
         self.calibration = calibration
         self.checkpoint = checkpoint
         self.feed = feed
-        self.token = token
-        self.token_hash = _token_hash(token) if token else None
         self.stop_event = threading.Event()
         self.running = False
         self.discarded = 0
@@ -118,16 +109,10 @@ class MonitoringEngine:
         with self._lock:
             return self._active.session_id if self._active else None
 
-    def ingest_token(self, session_id, principal: Principal):
-        with self._lock:
-            a = self._active
-            if a and a.session_id == session_id and a.user_id == principal.id and a.mode == LIVE:
-                return a.token
-        return None
-
     # ------------------------------------------------------------------ start / stop
-    def start(self, principal: Principal, mode, source_id=None):
-        """UC-11 steps 1-2. Returns the new session document; the worker continues in the background."""
+    def start(self, principal: Principal, source_id):
+        """UC-11 steps 1-2: replays the recorded source `source_id` (RECORDED is the only input mode while LIVE
+        input is switched off). Returns the new session document; the worker continues in the background."""
         assert principal.role == END_USER
         db = get_db(self.app)
         config = self.app.config
@@ -141,16 +126,12 @@ class MonitoringEngine:
             setup, calibration = current_setup(principal.id)
             if calibration is None:
                 problems.append({'field': 'calibration', 'reason': 'Select or upload a valid calibration bundle.'})
-            if mode not in (LIVE, RECORDED):
-                problems.append({'field': 'inputMode', 'reason': 'Choose LIVE or RECORDED input.'})
-            source = None
-            if mode == RECORDED:
-                source = find_recorded_source(config['RECORDED_SOURCES_FILE'], source_id or '')
-                if source is None:
-                    problems.append({'field': 'recordedSource', 'reason': 'Choose a configured recorded source.'})
-                elif not os.path.isdir(source['path']):
-                    problems.append({'field': 'recordedSource', 'reason': 'This recorded source is not available '
-                                                                          'on the server.'})
+            source = find_recorded_source(config['RECORDED_SOURCES_FILE'], source_id or '')
+            if source is None:
+                problems.append({'field': 'recordedSource', 'reason': 'Choose a configured recorded source.'})
+            elif not os.path.isdir(source['path']):
+                problems.append({'field': 'recordedSource', 'reason': 'This recorded source is not available '
+                                                                      'on the server.'})
             checkpoint = active_checkpoint(self.app)
             if checkpoint is None:
                 problems.append({'field': 'checkpoint', 'reason': 'No compatible checkpoint is active. Ask the '
@@ -167,15 +148,14 @@ class MonitoringEngine:
             now = utcnow()
             session_id = next_id('sessions', self.app)
             feed_id = next_id('feeds', self.app)
-            token = secrets.token_urlsafe(24) if mode == LIVE else None
+            mode = RECORDED
             session = {
                 '_id': session_id,
                 'userId': principal.id,
                 'username': principal.username,
                 'inputMode': mode,
                 'feed': {'feedId': feed_id, 'mode': mode, 'status': 'Created',
-                         'source': {'id': source['id'], 'name': source['name']} if source else
-                         {'id': 'http-push', 'name': 'Camera rig HTTP push'}},
+                         'source': {'id': source['id'], 'name': source['name']}},
                 'rigId': scene.RIG_ID,
                 'calibrationId': calibration['_id'],
                 'cameraOrder': list(calibration['cameraOrder']),
@@ -204,11 +184,8 @@ class MonitoringEngine:
             ensure_rig(self.app)
             db.camera_rigs.update_one({'_id': scene.RIG_ID}, {'$set': {'calibrationID': calibration['_id']}})
             stop_event = threading.Event()
-            if mode == LIVE:
-                feed = LiveFeed(feed_id, session_id, config['LIVE_QUEUE_SIZE'])
-            else:
-                feed = RecordedFeed(feed_id, session_id, source, stop_event)
-            active = ActiveSession(session, calibration, checkpoint, feed, token)
+            feed = RecordedFeed(feed_id, session_id, source, stop_event)
+            active = ActiveSession(session, calibration, checkpoint, feed)
             active.stop_event = stop_event
             self._live[session_id] = LiveState(session, calibration)
             self._active = active
@@ -239,25 +216,7 @@ class MonitoringEngine:
                                                  'finalized.')
         return db.sessions.find_one({'_id': session_id})
 
-    # ------------------------------------------------------------------ LIVE input
-    def ingest(self, session_id, token, frame_index, source_time, parts):
-        """SSD 10.6 supplyFrameSet. Returns ('accepted', FrameSet) or ('rejected', InputFault)."""
-        with self._lock:
-            active = self._active if self._active and self._active.session_id == session_id else None
-        if active is None or active.mode != LIVE:
-            raise AppError('This session is not accepting input.', status=409, code='session_not_running')
-        if not token or not hmac.compare_digest(_token_hash(token), active.token_hash):
-            raise AppError('The ingest token is not valid for this session.', status=401, code='invalid_token')
-        if not active.running or active.stop_event.is_set():
-            raise AppError('This session is not accepting input.', status=409, code='session_not_running')
-        try:
-            return 'accepted', active.feed.submit(frame_index, source_time, parts)
-        except FeedClosed:
-            raise AppError('This session is not accepting input.', status=409, code='session_not_running')
-        except InputFault as fault:
-            self.record_input_fault(active, fault)
-            return 'rejected', fault
-
+    # ------------------------------------------------------------------ input faults
     def record_input_fault(self, active, fault):
         """FR-17: an invalid frame set is skipped and recorded; a missing camera pauses inference."""
         db = get_db(self.app)
@@ -321,8 +280,6 @@ class MonitoringEngine:
         self._finalize(active, reason, failure)
 
     def _waiting_message(self, active):
-        if active.mode == LIVE:
-            return 'Running: waiting for the camera rig to supply a frame set.'
         return 'Running: waiting for the next recorded frame set.'
 
     def _loop(self, active, model):
@@ -493,6 +450,16 @@ class MonitoringEngine:
                 'stage': 'runtime', 'message': 'The server stopped while this session was active. Interrupted '
                                                'inference is not resumed; committed results were kept.'})
             self._auto_report(db.sessions.find_one({'_id': session['_id']}))
+
+    def shutdown(self, timeout=60):
+        """Server shutdown: stops the active session, if any, and waits until it is finalized."""
+        with self._lock:
+            active = self._active
+        if active is not None:
+            active.stop_event.set()
+            active.discarded += active.feed.stop() or 0
+            if active.thread:
+                active.thread.join(timeout)
 
     def wait_idle(self, timeout=30):
         """Test helper: waits for the active worker to finish."""

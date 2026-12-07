@@ -2,29 +2,23 @@
 MultiCameraFeed input adapters (FR-14, class diagram: MultiCameraFeed).
 
 RECORDED replays a WILDTRACK-style folder (one sub-folder per camera, one image per frame index) in increasing frame
-order and ends with EndOfSource. LIVE receives frame sets pushed by the camera rig over HTTP (SSD 10.6) and queues
-the accepted ones for inference. Both produce the same FrameSet contract.
+order and ends with EndOfSource. LIVE input (frame sets pushed by the camera rig over HTTP) is switched off for now,
+so RECORDED is the only input mode.
 """
 import json
 import os
-import queue
 import re
-import threading
 import time
 from datetime import timedelta
 
 from .. import scene
 from ..timeutil import parse_iso
-from .frameset import (BACKLOG_FULL, MISSING_CAMERA, SOURCE_READ_ERROR, CameraPart, EndOfSource, InputFault,
-                       build_frame_set, check_order)
+from .frameset import (MISSING_CAMERA, SOURCE_READ_ERROR, CameraPart, EndOfSource, InputFault, build_frame_set,
+                       check_order)
 
-LIVE, RECORDED = 'LIVE', 'RECORDED'
+RECORDED = 'RECORDED'
 DEFAULT_CAMERA_FOLDERS = {cam: f'C{i + 1}' for i, cam in enumerate(scene.CAMERA_ORDER)}
 _FRAME_FILE = re.compile(r'^(\d+)\.(png|jpg|jpeg)$', re.IGNORECASE)
-
-
-class FeedClosed(Exception):
-    pass
 
 
 class MultiCameraFeed:
@@ -139,49 +133,6 @@ class RecordedFeed(MultiCameraFeed):
             return fault
         self._last_index, self._last_time = frame_set.frame_index, frame_set.timestamp
         return frame_set
-
-
-# ---------------------------------------------------------------------------- LIVE
-class LiveFeed(MultiCameraFeed):
-    def __init__(self, feed_id, session_id, queue_size):
-        super().__init__(feed_id, session_id, LIVE)
-        self._queue = queue.Queue(maxsize=queue_size)
-        self._lock = threading.Lock()
-        self._last_index = None
-        self._last_time = None
-
-    def submit(self, frame_index, source_time, parts):
-        """Validates and queues one frame set. Returns the FrameSet or raises InputFault / FeedClosed."""
-        with self._lock:
-            if self.status != 'Open':
-                raise FeedClosed()
-            frame_set = build_frame_set(frame_index, source_time, parts)
-            check_order(frame_set, self._last_index, self._last_time)
-            try:
-                self._queue.put_nowait(frame_set)
-            except queue.Full:
-                raise InputFault(BACKLOG_FULL, 'inference is behind; the frame set was skipped',
-                                 frame_set.frame_index)
-            self._last_index, self._last_time = frame_set.frame_index, frame_set.timestamp
-            return frame_set
-
-    def get_next_frame_set(self, timeout):
-        try:
-            return self._queue.get(timeout=timeout)
-        except queue.Empty:
-            return None
-
-    def stop(self):
-        """Stops accepting input. Frame sets still queued are not processed; returns how many were discarded."""
-        with self._lock:
-            super().stop()
-            discarded = 0
-            while True:
-                try:
-                    self._queue.get_nowait()
-                    discarded += 1
-                except queue.Empty:
-                    return discarded
 
 
 def is_missing_camera(fault):

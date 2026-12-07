@@ -79,7 +79,7 @@ def test_end_user_cannot_call_admin_operations_and_admin_cannot_monitor(user_cli
     assert user_client.post('/admin/checkpoints/K-000001/select').status_code == 403
     for url in ('/user/dashboard', '/user/setup', '/user/sessions'):
         assert admin_client.get(url).status_code == 403
-    assert admin_client.post('/user/sessions/start', data={'inputMode': 'LIVE'}).status_code == 403
+    assert admin_client.post('/user/sessions/start', data={'recordedSource': 'rec'}).status_code == 403
 
 
 def test_protected_requests_need_an_authenticated_session(client):
